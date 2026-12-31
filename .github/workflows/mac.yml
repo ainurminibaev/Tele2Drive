@@ -53,6 +53,8 @@ jobs:
             dist-public/*.zip
 
   run-on-apple-silicon:
+    # started by hand: free Apple Silicon runners are often unavailable and the job is cancelled
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: macos-latest
     timeout-minutes: 20
