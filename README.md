@@ -80,7 +80,9 @@ Linux can mount the same drive as a folder, usually `~/Tele2Drive`. Build it wit
   organised into Photos, Videos, Music, Documents, Programs, Archives and Other, using no extra
   space.
 - **Folders = private channels:** each folder created on the drive becomes a private channel, and
-  each private channel created on your phone becomes a folder. Works both ways, renaming included.
+  changes in either place show up in the other, renaming included. In this Mac build, channels you
+  already had never become folders by themselves: pick them in the Sync tab.
+- **Voice notes, round videos and GIFs** can be synced too (Sync tab, off by default).
 - **Several computers:** sign in with the same account on another PC and the drive looks the same;
   changes are merged instead of one PC overwriting the other.
 - **Fast icons and thumbnails:** a load cache (size of your choice, from off up to 10 GB) plus

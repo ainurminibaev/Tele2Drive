@@ -571,7 +571,7 @@ class Engine {
     const chats = Object.values(sy.chats || {});
     return {
       rodando: !!this._sync, progresso: this._syncProg || null, ultimo: sy.ultimo || null,
-      marcadas: chats.filter((c) => c.on).length, auto: this.config.syncAuto !== false, ultimaBusca: this._ultimaBusca || null,
+      marcadas: chats.filter((c) => c.on).length, auto: this.config.syncAuto !== false, curtos: !!this.config.syncCurtos, ultimaBusca: this._ultimaBusca || null,
       modo: this.config.syncModo === 'horario' ? 'horario' : 'intervalo', intervaloMin: this._intervaloSync(), horario: this.config.syncHorario || '03:00',
       proxima: this._proximaSync(),
       pastas: this.pastas.lista(),
@@ -607,7 +607,8 @@ class Engine {
     return Math.max(ultimo + this._intervaloSync() * 60 * 1000, this._inicioTimers ? this._inicioTimers + 20 * 1000 : 0);
   }
 
-  salvarSync({ conversas, auto, modo, intervaloMin, horario }) {
+  salvarSync({ conversas, auto, curtos, modo, intervaloMin, horario }) {
+    if (curtos !== undefined) { this.config.syncCurtos = !!curtos; this.saveConfig(this.config); }
     if (modo !== undefined) this.config.syncModo = modo === 'horario' ? 'horario' : 'intervalo';
     if (intervaloMin !== undefined) this.config.syncIntervaloMin = Math.max(5, Math.min(24 * 60, Number(intervaloMin) || 15));
     if (horario !== undefined && /^\d{1,2}:\d{2}$/.test(String(horario))) this.config.syncHorario = String(horario).padStart(5, '0');
@@ -641,6 +642,7 @@ class Engine {
           log: this.log,
           progresso: (pr) => { this._syncProg = pr; this._emit(); },
           cancelado: () => this._parando,
+          curtos: !!this.config.syncCurtos,
         });
         this.index.meta.sync.ultimo = Date.now();
         this.index.changed();

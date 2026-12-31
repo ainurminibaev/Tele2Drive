@@ -60,7 +60,7 @@ function caminhoLivre(index, p) {
  * Importa os arquivos novos das conversas marcadas.
  * @param tg TelegramStorage   @param index IndexStore   @param conversas lista de meta.sync.chats marcadas
  */
-async function importarConversas(tg, index, conversas, { log, progresso, cancelado } = {}) {
+async function importarConversas(tg, index, conversas, { log, progresso, cancelado, curtos = false } = {}) {
   const conhecidas = new Set();
   for (const n of index.nodes.values()) if (n.type === 'file') for (const pt of n.parts || []) { const k = chaveDaParte(pt); if (k) conhecidas.add(k); }
   let total = 0;
@@ -69,10 +69,10 @@ async function importarConversas(tg, index, conversas, { log, progresso, cancela
     const pasta = `${PASTA_RAIZ}/${nomeSeguro(c.title, 'Chat')}`;
     let novos = 0, vistos = 0;
     if (progresso) progresso({ conversa: c.title, novos: 0, vistos: 0 });
-    const varrer = async (ref, minId) => {
+    const varrer = async (ref, minId, op) => {
       const ck = chaveDoRef(ref);
       let maior = minId;
-      for await (const { msg, info } of tg.varrerMidia(ref, minId)) {
+      for await (const { msg, info } of tg.varrerMidia(ref, minId, op)) {
         if (cancelado && cancelado()) break;
         vistos++;
         maior = Math.max(maior, msg.id);
@@ -96,10 +96,15 @@ async function importarConversas(tg, index, conversas, { log, progresso, cancela
     if (c.kind === 'grupo' && c.ref.type === 'channel' && tg.chatAntigo && !(cancelado && cancelado())) {
       try {
         if (c.antigo === undefined) c.antigo = await tg.chatAntigo(c.ref);
-        if (c.antigo) c.antigoLastId = await varrer(c.antigo, c.antigoLastId || 0);
+        if (c.antigo) {
+          c.antigoLastId = await varrer(c.antigo, c.antigoLastId || 0);
+          if (curtos) c.antigoCurtosLastId = await varrer(c.antigo, c.antigoCurtosLastId || 0, { curtos: true });
+        }
       } catch (e) { if (log) log(`Sync: could not read the older part of ${c.title}: ${e.errorMessage || e.message}`); }
     }
     c.lastId = await varrer(c.ref, c.lastId || 0);
+    // Voice notes, round videos and GIFs keep their own position, so turning the option on later also brings the past ones.
+    if (curtos) c.curtosLastId = await varrer(c.ref, c.curtosLastId || 0, { curtos: true });
     c.sinc = Date.now();
     index.changed();
     if (log) log(`Sync: ${c.title} -> ${novos} new file(s).`);

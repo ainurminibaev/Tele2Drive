@@ -724,15 +724,18 @@ class TelegramStorage {
   }
 
   /** Percorre fotos, vídeos, arquivos e músicas de uma conversa com id > minId. Gera {msg, info}. */
-  async *varrerMidia(ref, minId) {
+  async *varrerMidia(ref, minId, { curtos = false } = {}) {
     const peer = ref.type === 'self' ? 'me' : this._peerDe(ref);
     const vistos = new Set();
-    const filtros = [new Api.InputMessagesFilterPhotoVideo(), new Api.InputMessagesFilterDocument(), new Api.InputMessagesFilterMusic()];
+    // curtos: only voice notes, round videos and GIFs (optional, see "syncCurtos")
+    const filtros = curtos
+      ? [new Api.InputMessagesFilterVoice(), new Api.InputMessagesFilterRoundVideo(), new Api.InputMessagesFilterGif()]
+      : [new Api.InputMessagesFilterPhotoVideo(), new Api.InputMessagesFilterDocument(), new Api.InputMessagesFilterMusic()];
     for (const filter of filtros) {
       for await (const msg of this.client.iterMessages(peer, { filter, minId: minId || 0, waitTime: 1 })) {
         if (!msg || vistos.has(msg.id)) continue;
         vistos.add(msg.id);
-        yield { msg, info: infoMidia(msg) };
+        yield { msg, info: infoMidia(msg, { incluirCurtos: curtos }) };
       }
     }
   }

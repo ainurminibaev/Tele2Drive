@@ -52,7 +52,8 @@ process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
   const lidos = [];
   const tg2 = {
     chatAntigo: async () => ({ type: 'chat', id: '77' }),
-    async *varrerMidia(ref, min) {
+    async *varrerMidia(ref, min, { curtos } = {}) {
+      if (curtos) { if (ref.type === 'chat' && min < 1) yield { msg: { id: 1, date: 1000 }, info: { name: 'round.mp4', size: 9, mime: 'video/mp4' } }; return; }
       const k = (ref.type === 'chat' ? 'g' : 'c') + ref.id; lidos.push(k + '>' + min);
       for (const id of msgs[k]) if (id > min) yield { msg: { id, date: 1000 }, info: { name: `${k}_${id}.jpg`, size: 10, mime: 'image/jpeg' } };
     },
@@ -62,6 +63,10 @@ process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
   assert.ok(index.get('/Telegram/Archive/Photos/g77_2.jpg') && !index.get('/Telegram/Archive/Photos/g77_2.jpg').parts[0].dono);
   assert.strictEqual(await importarConversas(tg2, index, [c]), 0, 'a second run adds nothing');
   assert.deepStrictEqual(lidos, ['g77>0', 'c50>1', 'g77>3', 'c50>2']);
+  assert.ok(!index.get('/Telegram/Archive/Videos/round.mp4'), 'voice notes and round videos stay out by default');
+  assert.strictEqual(await importarConversas(tg2, index, [c], { curtos: true }), 1, 'turned on later: past ones come too');
+  assert.ok(index.get('/Telegram/Archive/Videos/round.mp4'));
+  assert.strictEqual(await importarConversas(tg2, index, [c], { curtos: true }), 0);
   console.log('OK');
   process.exit(0);
 })().catch((e) => { console.error('FAILED:', e); process.exit(1); });

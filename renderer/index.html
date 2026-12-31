@@ -121,7 +121,9 @@
     <div class="cartao">
       <h2>How it looks in the drive</h2>
       <p class="dica caminho">Tele2Drive\Telegram\<b>Chat name</b>\Photos · Videos · Music · Documents · Programs · Archives · Other</p>
-      <p class="dica">Deleting a file from that folder only removes it from the drive: the original message stays on Telegram. Stickers, GIFs, voice notes and round videos are left out.</p>
+      <p class="dica">Deleting a file from that folder only removes it from the drive: the original message stays on Telegram. Stickers are left out.</p>
+      <label class="chave"><input type="checkbox" id="optSyncCurtos"> Also bring voice notes, round videos and GIFs</label>
+      <p class="dica">Applies to all selected chats, past messages included. Takes effect on the next sync.</p>
       <div class="sync-status" id="syncStatus">Not synced yet.</div>
       <div class="barra oculto" id="syncBarra"><i class="anda"></i></div>
       <div class="acoes">
@@ -142,13 +144,13 @@
     </div>
     <div class="cartao">
       <h2>Folders = private channels</h2>
-      <p class="dica">Every folder you create in the drive (outside the Telegram folder) becomes a <b>private channel</b> with the same name, and its files are stored there. And every private channel you create on Telegram, even from your phone, becomes a folder here. What you send in the channel shows up in the folder, and what you delete in the channel disappears from the folder. Renaming the folder renames the channel.</p>
+      <p class="dica">Every folder you create in the drive (outside the Telegram folder) becomes a <b>private channel</b> with the same name, and its files are stored there. Channels you already had on Telegram never become folders: pick them in the list below instead. What you send in the channel shows up in the folder, and what you delete in the channel disappears from the folder. Renaming the folder renames the channel.</p>
       <p class="dica">Deleting the whole folder only removes it from the drive: the channel stays on Telegram, with everything, and you can bring it back here.</p>
       <div class="convs" id="listaPastas"><p class="vazio">No folders yet. Create a folder in the drive or a private channel on Telegram.</p></div>
     </div>
     <div class="cartao">
       <h2>Chats to sync</h2>
-      <p class="dica">Pick where to bring files from (they go into the Telegram folder). Your private channels don't show up here because they already became folders.</p>
+      <p class="dica">Pick where to bring files from (they go into the Telegram folder). Channels that belong to drive folders are not listed.</p>
       <div class="linha">
         <input id="filtroConv" placeholder="Search chats..." spellcheck="false">
         <button class="sec" id="btMarcarMeus">Only mine</button>
