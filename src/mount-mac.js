@@ -144,14 +144,15 @@ class Mounter {
     fs.mkdirSync(this.cacheDir, { recursive: true });
     const tmpRclone = path.join(this.cacheDir, 'tmp');
     fs.mkdirSync(tmpRclone, { recursive: true });
-    // On macOS, rclone nfsmount is read-only unless a VFS cache mode is set.
-    // "writes" is the closest match to the Windows direct-upload mode: Finder can copy
-    // files in, rclone uploads them, and reads still stream from Telegram.
+    // The cache mode must be "full" on macOS. nfsmount cannot write without a cache, and with
+    // "writes" reads are not cached: macOS asks for blocks out of order, rclone answers every jump
+    // with a new request, and a file was downloaded more than ten times over without ever finishing
+    // (test/test-read-mac.js). Without the disk cache option files leave the disk after a minute.
     const cacheFlags = comCache
       ? ['--vfs-cache-mode=full', `--vfs-cache-max-size=${cacheSizeGB || 10}G`, '--vfs-cache-max-age=168h', '--vfs-write-back=3s']
-      // writes mode keeps a finished file until --vfs-cache-max-age (rclone default: 1 hour).
+      // a finished file is kept until --vfs-cache-max-age (rclone default: 1 hour).
       // One minute is long enough for Finder to finish the copy and short enough that the plaintext copy does not sit around.
-      : ['--vfs-cache-mode=writes', '--vfs-write-back=3s', '--vfs-cache-max-age=1m', '--vfs-cache-poll-interval=15s'];
+      : ['--vfs-cache-mode=full', '--vfs-write-back=3s', '--vfs-cache-max-age=1m', '--vfs-cache-poll-interval=15s', '--vfs-cache-min-free-space=2G'];
     const args = [
       'nfsmount', ':webdav:', mountPoint,
       `--webdav-url=http://127.0.0.1:${port}/`,
@@ -163,7 +164,7 @@ class Mounter {
       // Finder opens many files just to draw icons. 16 MB first-reads made folders sit on
       // "loading" and large videos time out the NFS connection. 1 MB matches Telegram chunks.
       '--vfs-read-chunk-size=1M',
-      '--vfs-read-chunk-size-limit=8M',
+      '--vfs-read-chunk-size-limit=64M',
       '--vfs-read-ahead=0',
       '--buffer-size=1M',
       '--dir-cache-time=10s',
@@ -181,8 +182,9 @@ class Mounter {
       '--log-level=NOTICE',
       '--no-checksum',
       `--config=${this._emptyConf()}`,
+      ...(this.extraArgs || []), // tests only: later flags win
     ];
-    this.log('Mounting with rclone nfsmount at', mountPoint, comCache ? '(with disk cache)' : '(write cache, reads stream from Telegram)');
+    this.log('Mounting with rclone nfsmount at', mountPoint, comCache ? '(with disk cache)' : '(short-lived cache)');
     const proc = spawn(this.rclonePath, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       // Secrets (bearer token) travel via the environment, never via argv.

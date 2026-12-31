@@ -77,7 +77,7 @@ class Pastas {
     if (this._criando.has(k)) return this._criando.get(k);
     const pr = (async () => {
       const antiga = this.mapa()[k];
-      if (antiga && antiga.off) { // a pasta voltou: reaproveita o canal antigo
+      if (antiga && antiga.off && !antiga.alheio) { // a pasta voltou: reaproveita o canal antigo
         antiga.off = false; antiga.at = Date.now(); antiga.lastId = 0;
         this.index.changed();
         this.log(`Folder "${baseOf(top)}" linked again to channel "${antiga.title}".`);
@@ -90,7 +90,7 @@ class Pastas {
       const anon = this.tg.chave || (this.index.meta && this.index.meta.cifra);
       const titulo = anon ? `${crypto.randomBytes(6).toString('hex')}~${this._devTag()}` : baseOf(top);
       const ref = await this.tg.criarCanal(titulo);
-      const e = { path: top, title: titulo, ref, lastId: 0, at: Date.now() };
+      const e = { path: top, title: titulo, ref, lastId: 0, at: Date.now(), nossa: true };
       this.mapa()[k] = e;
       this.index.changed();
       this._registrar(e);
@@ -301,6 +301,14 @@ class Pastas {
     return m;
   }
 
+  /** A channel the user already had was linked as a folder by an older version: unlink it, touch nothing on Telegram. */
+  _soltarAlheio(e) {
+    if (this.index.get(e.path)) this.index.remove(e.path);
+    e.off = true; e.alheio = true; e.at = Date.now();
+    this.index.changed();
+    this.log(`Channel "${e.title}" was not created by the drive: its folder ${e.path} was removed from the drive, the channel and its messages stay as they were. To see its files, pick it in the Sync tab.`);
+  }
+
   /** Procura canais privados seus: novos viram pasta; renomeados renomeiam a pasta; apagados somem da unidade. */
   async detectar() {
     const canais = await this.tg.meusCanais();
@@ -311,6 +319,16 @@ class Pastas {
     for (const c of canais) {
       vistos.add(String(c.id));
       const e = this.porCanal(c.id);
+      if (e && e.alheio) continue;
+      // Only channels made by the drive are folders. A channel the user already had is linked both
+      // ways (deleting a file deletes its message, renaming renames the channel), so it must never
+      // turn into a folder by itself: it can be picked in the Sync tab, where it is read only.
+      if (this.tg.canalDoDrive && !(e && (e.nossa || e.off))) {
+        const doDrive = await this.tg.canalDoDrive({ id: c.id, hash: c.hash });
+        if (doDrive === false && e) this._soltarAlheio(e);
+        if (doDrive === true && e) { e.nossa = true; this.index.changed(); }
+        if (doDrive !== true) continue;
+      }
       if (e) {
         // Ghost folder: the channel stores parts of files that belong to another path,
         // while its own record shows an empty catalog next to the real one. Deleting it
@@ -504,7 +522,7 @@ class Pastas {
   }
 
   lista() {
-    return Object.entries(this.mapa()).map(([k, e]) => {
+    return Object.entries(this.mapa()).filter(([, e]) => !e.alheio).map(([k, e]) => {
       let arquivos = 0;
       if (!e.off) for (const n of this.index.nodes.values()) if (n.type === 'file' && keyOf(n.path).startsWith(k + '/')) arquivos++;
       return { chave: k, path: e.path, title: e.title, off: !!e.off, apagado: !!e.apagado, arquivos };

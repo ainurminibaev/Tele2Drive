@@ -67,28 +67,39 @@ async function importarConversas(tg, index, conversas, { log, progresso, cancela
   for (const c of conversas) {
     if (cancelado && cancelado()) break;
     const pasta = `${PASTA_RAIZ}/${nomeSeguro(c.title, 'Chat')}`;
-    const ck = chaveDoRef(c.ref);
-    let maior = c.lastId || 0, novos = 0, vistos = 0;
+    let novos = 0, vistos = 0;
     if (progresso) progresso({ conversa: c.title, novos: 0, vistos: 0 });
-    for await (const { msg, info } of tg.varrerMidia(c.ref, c.lastId || 0)) {
-      if (cancelado && cancelado()) break;
-      vistos++;
-      maior = Math.max(maior, msg.id);
-      if (!info || conhecidas.has(ck + ':' + msg.id)) continue;
-      const dir = `${pasta}/${categoria(info.name, info.mime)}`;
-      index.mkdirp(dir, true);
-      const p = caminhoLivre(index, `${dir}/${nomeSeguro(info.name, 'file_' + msg.id)}`);
-      const mtime = (msg.date || 0) * 1000 || Date.now();
-      const tombAt = index.meta.tombstones?.[keyOf(p)] || 0;
-      if (tombAt >= mtime) { conhecidas.add(ck + ':' + msg.id); continue; }
-      const parte = { msgId: msg.id, size: info.size, chat: c.ref };
-      if (info.thumb) parte.thumb = info.thumb;
-      index.putFile(p, { size: info.size, parts: [parte], mtime });
-      conhecidas.add(ck + ':' + msg.id);
-      novos++; total++;
-      if (progresso && novos % 10 === 0) progresso({ conversa: c.title, novos, vistos });
+    const varrer = async (ref, minId) => {
+      const ck = chaveDoRef(ref);
+      let maior = minId;
+      for await (const { msg, info } of tg.varrerMidia(ref, minId)) {
+        if (cancelado && cancelado()) break;
+        vistos++;
+        maior = Math.max(maior, msg.id);
+        if (!info || conhecidas.has(ck + ':' + msg.id)) continue;
+        const dir = `${pasta}/${categoria(info.name, info.mime)}`;
+        index.mkdirp(dir, true);
+        const p = caminhoLivre(index, `${dir}/${nomeSeguro(info.name, 'file_' + msg.id)}`);
+        const mtime = (msg.date || 0) * 1000 || Date.now();
+        const tombAt = index.meta.tombstones?.[keyOf(p)] || 0;
+        if (tombAt >= mtime) { conhecidas.add(ck + ':' + msg.id); continue; }
+        const parte = { msgId: msg.id, size: info.size, chat: ref };
+        if (info.thumb) parte.thumb = info.thumb;
+        index.putFile(p, { size: info.size, parts: [parte], mtime });
+        conhecidas.add(ck + ':' + msg.id);
+        novos++; total++;
+        if (progresso && novos % 10 === 0) progresso({ conversa: c.title, novos, vistos });
+      }
+      return maior;
+    };
+    // A group upgraded to a supergroup keeps its older messages in the previous chat.
+    if (c.kind === 'grupo' && c.ref.type === 'channel' && tg.chatAntigo && !(cancelado && cancelado())) {
+      try {
+        if (c.antigo === undefined) c.antigo = await tg.chatAntigo(c.ref);
+        if (c.antigo) c.antigoLastId = await varrer(c.antigo, c.antigoLastId || 0);
+      } catch (e) { if (log) log(`Sync: could not read the older part of ${c.title}: ${e.errorMessage || e.message}`); }
     }
-    c.lastId = maior;
+    c.lastId = await varrer(c.ref, c.lastId || 0);
     c.sinc = Date.now();
     index.changed();
     if (log) log(`Sync: ${c.title} -> ${novos} new file(s).`);

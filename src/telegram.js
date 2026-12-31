@@ -456,6 +456,30 @@ class TelegramStorage {
     }
   }
 
+  /**
+   * Was this channel created by the drive? Every folder channel gets a mark in its description.
+   * true / false, or null when Telegram did not answer (then nothing should be decided).
+   */
+  async canalDoDrive(ref) {
+    this._doDrive = this._doDrive || new Map();
+    const id = String(ref.id);
+    if (this._doDrive.has(id)) return this._doDrive.get(id);
+    try {
+      const full = await this.client.invoke(new Api.channels.GetFullChannel({ channel: new Api.InputChannel({ channelId: bigInt(id), accessHash: bigInt(ref.hash || 0) }) }));
+      const about = String(full.fullChat.about || '');
+      const r = about.includes('#teledisco') || about.includes(ANON_MARK);
+      this._doDrive.set(id, r);
+      return r;
+    } catch { return null; }
+  }
+
+  /** The basic group this supergroup was upgraded from: the older messages still live there. null = none. */
+  async chatAntigo(ref) {
+    const full = await this.client.invoke(new Api.channels.GetFullChannel({ channel: new Api.InputChannel({ channelId: bigInt(ref.id), accessHash: bigInt(ref.hash || 0) }) }));
+    const id = full.fullChat.migratedFromChatId;
+    return id ? { type: 'chat', id: id.toString() } : null;
+  }
+
   /** Canais privados (não grupos) criados por você, menos o canal principal do TeleDisco. */
   async meusCanais() {
     const principal = this.peer && this.peer.channelId ? this.peer.channelId.toString() : null;

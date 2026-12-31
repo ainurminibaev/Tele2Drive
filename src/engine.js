@@ -580,12 +580,12 @@ class Engine {
 
   async listarConversas() {
     if (!this.tg) throw new Error('Sign in to Telegram first.');
-    const pastaIds = new Set(Object.values(this.index.meta.pastas || {}).map((e) => String(e.ref.id)));
-    const lista = (await this.tg.listarConversas()).filter((c) => !(c.ref.type === 'channel' && (pastaIds.has(String(c.ref.id)) || (c.kind === 'canal' && c.criador && c.privado))));
+    const pastaIds = new Set(Object.values(this.index.meta.pastas || {}).filter((e) => !e.alheio).map((e) => String(e.ref.id)));
+    const lista = (await this.tg.listarConversas()).filter((c) => !(c.ref.type === 'channel' && pastaIds.has(String(c.ref.id))));
     const salvas = this.index.meta.sync?.chats;
     for (const c of lista) {
       const s = salvas?.[c.key];
-      c.on = s ? !!s.on : (!salvas && (c.kind === 'salvas' || c.criador)); // 1ª vez: Mensagens Salvas + o que é seu
+      c.on = s ? !!s.on : (!salvas && c.kind === 'salvas'); // first time: only Saved Messages; chats and channels are picked by the user
       c.jaSincronizada = !!(s && s.lastId);
     }
     return lista;
