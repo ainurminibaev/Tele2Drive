@@ -1,0 +1,54 @@
+name: macOS build
+
+on:
+  push:
+    branches: [mac]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Fetch rclone (checksum verified)
+        run: node build/fetch-rclone-mac.js
+      - name: Tests, including a real Finder-folder mount
+        run: npm test
+      - name: Window checks
+        run: npm run test:ui
+      - name: Build
+        run: npm run dist:mac:public
+      - name: Check the built app
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/app"
+          ditto -xk dist-public/Tele2Drive-Mac-*.zip "$RUNNER_TEMP/app"
+          APP=$(find "$RUNNER_TEMP/app" -maxdepth 1 -name '*.app')
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          npx asar list "$APP/Contents/Resources/app.asar" > "$RUNNER_TEMP/files.txt"
+          grep -q 'main.js' "$RUNNER_TEMP/files.txt"
+          if grep -i 'chave-api.dat\|\.apikey' "$RUNNER_TEMP/files.txt"; then echo 'A Telegram key is inside the build' >&2; exit 1; fi
+          "$APP/Contents/Resources/vendor/rclone" version | head -1
+          BIN="$APP/Contents/MacOS/$(defaults read "$APP/Contents/Info" CFBundleExecutable)"
+          "$BIN" > "$RUNNER_TEMP/app.log" 2>&1 & PID=$!
+          sleep 20
+          kill -0 $PID
+          LOG=$(find "$HOME/Library/Application Support" -name registro.log | head -1)
+          grep 'Starting v' "$LOG"
+          kill $PID
+          (cd dist-public && shasum -a 256 *.dmg *.zip)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tele2Drive-Mac
+          path: |
+            dist-public/*.dmg
+            dist-public/*.zip
