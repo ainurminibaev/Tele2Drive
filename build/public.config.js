@@ -7,6 +7,8 @@ const base = pkg.build;
 
 module.exports = {
   ...base,
+  // "maximum" keeps a Mac runner busy for more than ten minutes to save a few megabytes
+  ...(process.platform === 'darwin' ? { compression: 'normal' } : {}),
   appId: 'com.dimzfrantic.tele2drive.public',
   // baked into the packaged package.json; main.js uses it to pick a separate data folder
   extraMetadata: { variant: 'public' },

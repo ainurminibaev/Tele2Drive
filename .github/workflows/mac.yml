@@ -29,6 +29,9 @@ jobs:
       - name: Fetch rclone for the app (checksum verified)
         run: node build/fetch-rclone-mac.js arm64
       - name: Build for Apple Silicon
+        timeout-minutes: 10
+        env:
+          DEBUG: electron-builder,electron-osx-sign*
         run: npm run dist:mac:public
       - name: Check the built app
         run: |
